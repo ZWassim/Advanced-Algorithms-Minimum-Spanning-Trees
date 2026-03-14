@@ -1,0 +1,362 @@
+// Union-Find (Disjoint Set) data structure for Kruskal's algorithm
+class DisjointSet {
+    constructor(vertices) {
+        this.parent = {};
+        this.rank = {};
+        vertices.forEach(v => {
+            this.parent[v] = v;
+            this.rank[v] = 0;
+        });
+    }
+
+    find(vertex) {
+        // Path compression
+        if (this.parent[vertex] !== vertex) {
+            this.parent[vertex] = this.find(this.parent[vertex]);
+        }
+        return this.parent[vertex];
+    }
+
+    union(vertex1, vertex2) {
+        const root1 = this.find(vertex1);
+        const root2 = this.find(vertex2);
+
+        if (root1 !== root2) {
+            // Union by rank
+            if (this.rank[root1] < this.rank[root2]) {
+                this.parent[root1] = root2;
+            } else if (this.rank[root1] > this.rank[root2]) {
+                this.parent[root2] = root1;
+            } else {
+                this.parent[root2] = root1;
+                this.rank[root1]++;
+            }
+            return true;
+        }
+        return false;
+    }
+}
+
+// Graph class for MST algorithms
+class Graph {
+    constructor() {
+        this.vertices = new Set();
+        this.edges = []; // [{weight, u, v}]
+        this.adjacencyList = {}; // For Prim's algorithm
+    }
+
+    addEdge(u, v, weight) {
+        // Add vertices
+        this.vertices.add(u);
+        this.vertices.add(v);
+        
+        // Add edge to list
+        this.edges.push({ weight, u, v });
+        
+        // Update adjacency list
+        if (!this.adjacencyList[u]) this.adjacencyList[u] = [];
+        if (!this.adjacencyList[v]) this.adjacencyList[v] = [];
+        
+        this.adjacencyList[u].push({ weight, vertex: v });
+        this.adjacencyList[v].push({ weight, vertex: u });
+    }
+
+    // Kruskal's Algorithm
+    kruskalMST() {
+        // Sort edges by weight
+        const sortedEdges = [...this.edges].sort((a, b) => a.weight - b.weight);
+        const disjointSet = new DisjointSet([...this.vertices]);
+        
+        const mstEdges = [];
+        let totalCost = 0;
+
+        for (const edge of sortedEdges) {
+            // If adding this edge doesn't create a cycle
+            if (disjointSet.union(edge.u, edge.v)) {
+                mstEdges.push(edge);
+                totalCost += edge.weight;
+                
+                // Stop when we have V-1 edges
+                if (mstEdges.length === this.vertices.size - 1) {
+                    break;
+                }
+            }
+        }
+
+        return { mstEdges, totalCost };
+    }
+
+    // Prim's Algorithm using min-heap (priority queue)
+    primMST(startVertex = null) {
+        if (this.vertices.size === 0) {
+            return { mstEdges: [], totalCost: 0 };
+        }
+
+        // Choose start vertex
+        if (!startVertex || !this.vertices.has(startVertex)) {
+            startVertex = [...this.vertices][0];
+        }
+
+        const visited = new Set([startVertex]);
+        const mstEdges = [];
+        let totalCost = 0;
+
+        // Min-heap implementation using array with priority queue behavior
+        const priorityQueue = [];
+        
+        // Add all edges from start vertex
+        for (const edge of this.adjacencyList[startVertex] || []) {
+            priorityQueue.push({
+                weight: edge.weight,
+                from: startVertex,
+                to: edge.vertex
+            });
+        }
+
+        // Sort function for priority queue
+        const heapPush = (item) => {
+            priorityQueue.push(item);
+            priorityQueue.sort((a, b) => a.weight - b.weight);
+        };
+
+        const heapPop = () => priorityQueue.shift();
+
+        // Sort initial queue
+        priorityQueue.sort((a, b) => a.weight - b.weight);
+
+        while (priorityQueue.length > 0 && visited.size < this.vertices.size) {
+            const edge = heapPop();
+            
+            // Skip if destination is already visited
+            if (visited.has(edge.to)) continue;
+
+            // Add edge to MST
+            visited.add(edge.to);
+            mstEdges.push({
+                u: edge.from,
+                v: edge.to,
+                weight: edge.weight
+            });
+            totalCost += edge.weight;
+
+            // Add new edges from the newly visited vertex
+            for (const nextEdge of this.adjacencyList[edge.to] || []) {
+                if (!visited.has(nextEdge.vertex)) {
+                    heapPush({
+                        weight: nextEdge.weight,
+                        from: edge.to,
+                        to: nextEdge.vertex
+                    });
+                }
+            }
+        }
+
+        return { mstEdges, totalCost };
+    }
+
+    // Display MST results
+    displayMST(algorithm = 'kruskal') {
+        console.log('\n' + '='.repeat(50));
+        console.log(`Minimum Spanning Tree using ${algorithm.charAt(0).toUpperCase() + algorithm.slice(1)}'s Algorithm`);
+        console.log('='.repeat(50));
+
+        let result;
+        if (algorithm.toLowerCase() === 'kruskal') {
+            result = this.kruskalMST();
+        } else {
+            result = this.primMST();
+        }
+
+        if (result.mstEdges.length === 0) {
+            console.log('No MST found (graph might be disconnected)');
+            return;
+        }
+
+        console.log('\nSelected connections:');
+        console.log('-'.repeat(30));
+        
+        // Sort edges by weight for display
+        const sortedEdges = [...result.mstEdges].sort((a, b) => a.weight - b.weight);
+        sortedEdges.forEach(edge => {
+            console.log(`${edge.u} -- ${edge.v} : ${edge.weight}`);
+        });
+
+        console.log('-'.repeat(30));
+        console.log(`Total cost: ${result.totalCost}`);
+        console.log('='.repeat(50));
+    }
+
+    // Print graph information
+    printGraph() {
+        console.log('\nGraph Information:');
+        console.log(`Vertices: ${[...this.vertices].join(', ')}`);
+        console.log('Edges:');
+        this.edges.forEach(edge => {
+            console.log(`  ${edge.u} -- ${edge.v} : ${edge.weight}`);
+        });
+    }
+}
+
+// Create a predefined example graph
+function createPredefinedGraph() {
+    const graph = new Graph();
+    
+    // Adding edges for a sample network
+    graph.addEdge('A', 'B', 4);
+    graph.addEdge('A', 'C', 3);
+    graph.addEdge('B', 'C', 1);
+    graph.addEdge('B', 'D', 2);
+    graph.addEdge('C', 'D', 4);
+    graph.addEdge('C', 'E', 5);
+    graph.addEdge('D', 'E', 6);
+    graph.addEdge('E', 'F', 2);
+    graph.addEdge('D', 'F', 7);
+    
+    return graph;
+}
+
+// Interactive user input function (for Node.js environment)
+function getUserInput(readline) {
+    const rl = readline.createInterface({
+        input: process.stdin,
+        output: process.stdout
+    });
+
+    return new Promise((resolve) => {
+        const graph = new Graph();
+        
+        console.log('\n=== Minimum Spanning Tree Calculator ===');
+        console.log("Enter edges in format: 'source destination weight'");
+        console.log("Type 'done' when finished");
+        console.log("Example: 'A B 5' creates an edge between A and B with cost 5");
+        console.log('-'.repeat(40));
+        
+        let edgeCount = 0;
+        
+        const askForEdge = () => {
+            rl.question(`Edge ${edgeCount + 1}: `, (input) => {
+                if (input.toLowerCase() === 'done') {
+                    rl.close();
+                    resolve(graph);
+                    return;
+                }
+
+                const parts = input.trim().split(/\s+/);
+                if (parts.length !== 3) {
+                    console.log('Invalid format! Please use: source destination weight');
+                    askForEdge();
+                    return;
+                }
+
+                const [u, v, weightStr] = parts;
+                const weight = parseInt(weightStr);
+
+                if (isNaN(weight) || weight <= 0) {
+                    console.log('Weight must be a positive number!');
+                    askForEdge();
+                    return;
+                }
+
+                graph.addEdge(u, v, weight);
+                console.log(`  Added: ${u} -- ${v} (cost: ${weight})`);
+                edgeCount++;
+                askForEdge();
+            });
+        };
+
+        askForEdge();
+    });
+}
+
+// Main function
+async function main() {
+    const readline = require('readline');
+    
+    while (true) {
+        console.log('\n' + '='.repeat(50));
+        console.log('MINIMUM SPANNING TREE CALCULATOR');
+        console.log('='.repeat(50));
+        console.log('1. Use predefined example');
+        console.log('2. Enter custom graph');
+        console.log('3. Exit');
+        console.log('-'.repeat(30));
+
+        const rl = readline.createInterface({
+            input: process.stdin,
+            output: process.stdout
+        });
+
+        const choice = await new Promise((resolve) => {
+            rl.question('Select option (1-3): ', (answer) => {
+                rl.close();
+                resolve(answer.trim());
+            });
+        });
+
+        let graph;
+
+        if (choice === '1') {
+            graph = createPredefinedGraph();
+            console.log('\nUsing predefined network:');
+            graph.printGraph();
+            
+            // Show results for both algorithms
+            console.log('\n' + '-'.repeat(30));
+            graph.displayMST('kruskal');
+            graph.displayMST('prim');
+            
+        } else if (choice === '2') {
+            graph = await getUserInput(readline);
+            
+            if (graph.vertices.size > 0) {
+                console.log('\nGraph created successfully!');
+                graph.printGraph();
+                
+                console.log('\n' + '-'.repeat(30));
+                graph.displayMST('kruskal');
+                graph.displayMST('prim');
+            } else {
+                console.log('No edges added. Returning to main menu.');
+            }
+            
+        } else if (choice === '3') {
+            console.log('Thank you for using the MST Calculator!');
+            process.exit(0);
+        } else {
+            console.log('Invalid option. Please try again.');
+        }
+    }
+}
+
+// Run the program if in Node.js environment
+if (typeof require !== 'undefined' && typeof module !== 'undefined' && require.main === module) {
+    main().catch(console.error);
+}
+
+// Browser-compatible version with simple UI
+class BrowserMST {
+    constructor() {
+        this.graph = new Graph();
+    }
+
+    addEdgeFromInput(u, v, weight) {
+        this.graph.addEdge(u, v, parseInt(weight));
+    }
+
+    clear() {
+        this.graph = new Graph();
+    }
+
+    getKruskalResult() {
+        return this.graph.kruskalMST();
+    }
+
+    getPrimResult() {
+        return this.graph.primMST();
+    }
+}
+
+// Export for use in different environments
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { Graph, DisjointSet, createPredefinedGraph, BrowserMST };
+}
